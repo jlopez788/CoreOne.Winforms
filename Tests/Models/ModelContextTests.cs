@@ -1,3 +1,7 @@
+using CoreOne;
+using CoreOne.Reactive;
+using CoreOne.Reflection;
+using CoreOne.Winforms;
 using CoreOne.Winforms.Attributes;
 using CoreOne.Winforms.Models;
 
@@ -5,6 +9,21 @@ namespace Tests.Models;
 
 public class ModelContextTests
 {
+    private class CascadeModel
+    {
+        public string Source { get; set; } = "";
+        public string Middle { get; set; } = "";
+        public string End { get; set; } = "";
+        public string Side { get; set; } = "";
+    }
+
+    private class TestHandler(Metadata property, string dependency, Action<CascadeModel> refresh) : IWatchHandler
+    {
+        public HashSet<string> Dependencies { get; } = new(StringComparer.OrdinalIgnoreCase) { dependency };
+        public Metadata Property { get; } = property;
+        public void Refresh(object model) => refresh((CascadeModel)model);
+    }
+
     private class TestModel
     {
         public string Name { get; set; } = "Test";
@@ -447,6 +466,99 @@ public class ModelContextTests
         var context = new ModelContext(model);
 
         Assert.That(context.PropertyChanged, Is.Not.Null);
+    }
+
+    [Test]
+    public void NotifyPropertyChanged_PropagatesHandlerChangesAndSideEffects()
+    {
+        var model = new CascadeModel();
+        using var context = new ModelContext(model);
+        using var token = SToken.Create();
+        var changes = new List<string>();
+        context.PropertyChanged.Subscribe(change => changes.Add(change.Property.Name), token);
+        context.RegisterContext(new TestHandler(MetaType.GetMetadata(typeof(CascadeModel), nameof(CascadeModel.Middle)),
+            nameof(CascadeModel.Source), m => {
+                m.Middle = m.Source;
+                m.Side = m.Source;
+            }), model);
+        context.RegisterContext(new TestHandler(MetaType.GetMetadata(typeof(CascadeModel), nameof(CascadeModel.End)),
+            nameof(CascadeModel.Middle), m => m.End = m.Middle), model);
+
+        Assert.That(changes, Is.Empty);
+        Assert.That(context.IsModified, Is.False);
+        model.Source = "updated";
+        context.NotifyPropertyChanged(model, nameof(CascadeModel.Source), model.Source);
+
+        Assert.That(changes, Is.EquivalentTo(new[] { "Source", "Middle", "End", "Side" }));
+        Assert.That(model.End, Is.EqualTo("updated"));
+        Assert.That(context.IsModified, Is.True);
+    }
+
+    [Test]
+    public void NotifyPropertyChanged_UnchangedHandlerValuesDoNotNotify()
+    {
+        var model = new CascadeModel();
+        using var context = new ModelContext(model);
+        using var token = SToken.Create();
+        var changes = new List<string>();
+        context.PropertyChanged.Subscribe(change => changes.Add(change.Property.Name), token);
+        context.RegisterContext(new TestHandler(MetaType.GetMetadata(typeof(CascadeModel), nameof(CascadeModel.Middle)),
+            nameof(CascadeModel.Source), _ => { }), model);
+        model.Source = "updated";
+
+        context.NotifyPropertyChanged(model, nameof(CascadeModel.Source), model.Source);
+
+        Assert.That(changes, Is.EqualTo(new[] { "Source" }));
+    }
+
+    [Test]
+    public void NotifyPropertyChanged_DoesNotPublishSupersededHandlerValues()
+    {
+        var model = new CascadeModel();
+        using var context = new ModelContext(model);
+        using var token = SToken.Create();
+        var sideValues = new List<object?>();
+        context.PropertyChanged.Subscribe(change => {
+            if (change.Property.Name == nameof(CascadeModel.Side))
+                sideValues.Add(change.NewValue);
+        }, token);
+        context.RegisterContext(new TestHandler(MetaType.GetMetadata(typeof(CascadeModel), nameof(CascadeModel.Middle)),
+            nameof(CascadeModel.Source), m => {
+                if (m.Source.Length > 0)
+                {
+                    m.Middle = m.Source;
+                    m.Side = "intermediate";
+                }
+            }), model);
+        context.RegisterContext(new TestHandler(MetaType.GetMetadata(typeof(CascadeModel), nameof(CascadeModel.End)),
+            nameof(CascadeModel.Middle), m => {
+                if (m.Middle.Length > 0)
+                    m.Side = "final";
+            }), model);
+        model.Source = "updated";
+
+        context.NotifyPropertyChanged(model, nameof(CascadeModel.Source), model.Source);
+
+        Assert.That(model.Side, Is.EqualTo("final"));
+        Assert.That(sideValues, Is.EqualTo(new[] { "final" }));
+    }
+
+    [Test]
+    public void NotifyPropertyChanged_CyclicChangesThrow()
+    {
+        var model = new CascadeModel();
+        using var context = new ModelContext(model);
+        context.RegisterContext(new TestHandler(MetaType.GetMetadata(typeof(CascadeModel), nameof(CascadeModel.Source)),
+            nameof(CascadeModel.Middle), m => {
+                if (m.Middle.Length > 0)
+                    m.Source = m.Middle + "!";
+            }), model);
+        context.RegisterContext(new TestHandler(MetaType.GetMetadata(typeof(CascadeModel), nameof(CascadeModel.Middle)),
+            nameof(CascadeModel.Source), m => m.Middle = m.Source), model);
+        model.Source = "updated";
+
+        Assert.Throws<InvalidOperationException>(() =>
+            context.NotifyPropertyChanged(model, nameof(CascadeModel.Source), model.Source));
     }
 
     [Test]

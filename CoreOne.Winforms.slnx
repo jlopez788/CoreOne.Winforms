@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="samples/SimpleForm/SimpleFormExample.csproj" />
+  <Project Path="src/CoreOne.Drawing/CoreOne.Drawing.csproj" />
+  <Project Path="src/CoreOne.Winforms/CoreOne.Winforms.csproj" />
+  <Project Path="Tests/Tests.csproj" />
+</Solution>

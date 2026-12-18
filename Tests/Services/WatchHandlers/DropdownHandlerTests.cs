@@ -216,6 +216,42 @@ public class DropdownHandlerTests
     }
 
     [Test]
+    public void WatchHandler_SelectsTheBoundModelValue()
+    {
+        var model = new TestModel { Category = "item2" };
+        var provider = new TestDropdownProvider();
+        provider.SetDropdownItems([new("Item 1", "item1"), new("Item 2", "item2")]);
+        using var services = new ServiceCollection().AddSingleton(provider).BuildServiceProvider();
+        var comboBox = new ComboBox();
+        var gridItem = CreatePropertyGridItem(typeof(TestModel), nameof(TestModel.Category), comboBox, model);
+        var handler = new DropdownHandler(services).CreateInstance(gridItem);
+
+        handler!.Refresh(model);
+
+        Assert.That(((DropdownItem)comboBox.SelectedItem!).Value, Is.EqualTo("item2"));
+
+        handler.Refresh(new TestModel { Category = "item1" });
+        Assert.That(((DropdownItem)comboBox.SelectedItem!).Value, Is.EqualTo("item2"));
+    }
+
+    [Test]
+    public void WatchHandler_DoesNotDisplayAnUnboundFallbackValue()
+    {
+        var model = new TestModel { Category = "missing" };
+        var provider = new TestDropdownProvider();
+        provider.SetDropdownItems([new("Item 1", "item1")]);
+        using var services = new ServiceCollection().AddSingleton(provider).BuildServiceProvider();
+        var comboBox = new ComboBox();
+        var gridItem = CreatePropertyGridItem(typeof(TestModel), nameof(TestModel.Category), comboBox, model);
+        var handler = new DropdownHandler(services).CreateInstance(gridItem);
+
+        handler!.Refresh(model);
+
+        Assert.That(comboBox.SelectedIndex, Is.EqualTo(-1));
+        Assert.That(model.Category, Is.EqualTo("missing"));
+    }
+
+    [Test]
     public void WatchHandler_RestoresPreviousSelection()
     {
         var model = new TestModel();

@@ -2,9 +2,12 @@ using CoreOne;
 using CoreOne.Reactive;
 using CoreOne.Reflection;
 using CoreOne.Winforms;
+using CoreOne.Winforms.Attributes;
+using CoreOne.Winforms.Controls;
 using CoreOne.Winforms.Events;
 using CoreOne.Winforms.Models;
 using CoreOne.Winforms.Services;
+using CoreOne.Winforms.Services.WatchHandlers;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
@@ -16,6 +19,31 @@ public class ModelBinderTests
     {
         public int Age { get; set; }
         public string Name { get; set; } = "";
+    }
+
+    private class WatchedModel
+    {
+        public string Source { get; set; } = "";
+
+        [ClearWhen(nameof(Source), "clear")]
+        public string Detail { get; set; } = "present";
+
+        [Compute(nameof(ComputeUpper))]
+        [WatchProperties(nameof(Source))]
+        public string Upper { get; set; } = "";
+
+        [Compute(nameof(ComputeResult))]
+        [WatchProperties(nameof(Upper))]
+        public string Result { get; set; } = "";
+
+        public string Side { get; set; } = "";
+
+        public string ComputeUpper()
+        {
+            Side = Source + " side";
+            return Source.ToUpperInvariant();
+        }
+        public string ComputeResult() => Upper + "!";
     }
 
     private class TestModelWithIgnored
@@ -277,6 +305,72 @@ public class ModelBinderTests
 
         Assert.That(capturedArgs, Is.Not.Null);
         Assert.That(capturedArgs!.NewValue, Is.EqualTo("Updated"));
+    }
+
+    [Test]
+    public void ModelControls_IsolateChangesAndFollowRebinding()
+    {
+        using var binder = new ModelBinder(_serviceProvider, new GridLayoutManager());
+        using var first = new ModelControl(_serviceProvider, binder);
+        using var second = new ModelControl(_serviceProvider, binder);
+        using var firstContext = new ModelContext(new TestModel { Name = "first" });
+        using var secondContext = new ModelContext(new TestModel { Name = "second" });
+        using var replacement = new ModelContext(new TestModel { Name = "replacement" });
+        using var token = SToken.Create();
+        var firstChanges = new List<ModelPropertyChanged>();
+        var secondChanges = new List<ModelPropertyChanged>();
+        first.PropertyChanged.Subscribe(firstChanges.Add, token);
+        second.PropertyChanged.Subscribe(secondChanges.Add, token);
+        first.SetModel(firstContext);
+        second.SetModel(secondContext);
+
+        var textBox = first.Controls.Find(nameof(TestModel.Name), true).OfType<TextBox>().Single();
+        textBox.Text = "changed";
+        Assert.That(firstChanges, Has.Count.EqualTo(1));
+        Assert.That(secondChanges, Is.Empty);
+
+        first.SetModel(replacement);
+        firstContext.NotifyPropertyChanged(firstContext.Model, nameof(TestModel.Name), "old");
+        Assert.That(firstChanges, Has.Count.EqualTo(1));
+        textBox = first.Controls.Find(nameof(TestModel.Name), true).OfType<TextBox>().Single();
+        textBox.Text = "new";
+        Assert.That(firstChanges, Has.Count.EqualTo(2));
+        Assert.That(firstChanges[1].Target, Is.SameAs(replacement.Model));
+        first.Dispose();
+        Assert.That(replacement.PropertyChanged.HasObservers, Is.False);
+    }
+
+    [Test]
+    public void ModelControl_NotifiesComputedAndClearedChangesAndRefreshesDownstream()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IControlFactory>(new TestStringControlFactory());
+        services.AddSingleton<IWatchFactory, ClearWhenHandler>();
+        services.AddSingleton<IWatchFactory, ComputeHandler>();
+        services.AddSingleton<IPropertyGridItemFactory, PropertyGridItemFactory>();
+        using var provider = services.BuildServiceProvider();
+        using var binder = new ModelBinder(provider, new GridLayoutManager());
+        using var control = new ModelControl(provider, binder);
+        var model = new WatchedModel();
+        using var context = new ModelContext(model);
+        using var token = SToken.Create();
+        var changes = new List<ModelPropertyChanged>();
+        control.PropertyChanged.Subscribe(changes.Add, token);
+
+        control.SetModel(context);
+        Assert.That(changes, Is.Empty);
+        Assert.That(control.IsDirty, Is.False);
+        var source = control.Controls.Find(nameof(WatchedModel.Source), true).OfType<TextBox>().Single();
+        source.Text = "clear";
+
+        Assert.That(changes.Select(c => c.Property.Name),
+            Is.EquivalentTo(new[] { "Source", "Detail", "Upper", "Result", "Side" }));
+        Assert.That(model.Detail, Is.Null);
+        Assert.That(model.Result, Is.EqualTo("CLEAR!"));
+        Assert.That(control.Controls.Find(nameof(WatchedModel.Result), true).OfType<TextBox>().Single().Text,
+            Is.EqualTo("CLEAR!"));
+        Assert.That(control.Controls.Find(nameof(WatchedModel.Side), true).OfType<TextBox>().Single().Text,
+            Is.EqualTo("clear side"));
     }
 
     #region Grouping Tests

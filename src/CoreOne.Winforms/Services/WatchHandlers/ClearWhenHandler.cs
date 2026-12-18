@@ -16,7 +16,15 @@ public class ClearWhenHandler : WatchFactoryFromAttribute<ClearWhenAttribute>, I
                 // Also update the UI control if necessary
                 PropertyGridItem.InputControl.CrossThread(() => {
                     Property.SetValue(model, value);
-                    PropertyGridItem.SetValue(value);
+                    PropertyGridItem.ControlContext.UnbindEvent();
+                    try
+                    {
+                        PropertyGridItem.SetValue(value);
+                    }
+                    finally
+                    {
+                        PropertyGridItem.ControlContext.BindEvent();
+                    }
                 });
             }
         }

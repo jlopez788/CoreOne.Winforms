@@ -1,0 +1,48 @@
+<Project>
+
+    <PropertyGroup>
+        <!-- Consumers can opt out of skill provisioning by setting <CoreOneWinformsInstallAgentSkills>false</CoreOneWinformsInstallAgentSkills> -->
+        <CoreOneWinformsInstallAgentSkills Condition="'$(CoreOneWinformsInstallAgentSkills)' == ''">true</CoreOneWinformsInstallAgentSkills>
+
+        <_CoreOneWinformsParent1>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))</_CoreOneWinformsParent1>
+        <_CoreOneWinformsParent2>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))</_CoreOneWinformsParent2>
+        <_CoreOneWinformsParent3>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../..'))</_CoreOneWinformsParent3>
+
+        <_CoreOneWinformsRepoRoot Condition="'$(SolutionDir)' != '' and '$(SolutionDir)' != '*Undefined*'">$(SolutionDir)</_CoreOneWinformsRepoRoot>
+        <_CoreOneWinformsRepoRoot Condition="'$(_CoreOneWinformsRepoRoot)' == '' and $([System.IO.Directory]::GetFiles('$(MSBuildProjectDirectory)', '*.sln*').Length) &gt; 0">$(MSBuildProjectDirectory)</_CoreOneWinformsRepoRoot>
+        <_CoreOneWinformsRepoRoot Condition="'$(_CoreOneWinformsRepoRoot)' == '' and Exists('$(_CoreOneWinformsParent1)') and $([System.IO.Directory]::GetFiles('$(_CoreOneWinformsParent1)', '*.sln*').Length) &gt; 0">$(_CoreOneWinformsParent1)</_CoreOneWinformsRepoRoot>
+        <_CoreOneWinformsRepoRoot Condition="'$(_CoreOneWinformsRepoRoot)' == '' and Exists('$(_CoreOneWinformsParent2)') and $([System.IO.Directory]::GetFiles('$(_CoreOneWinformsParent2)', '*.sln*').Length) &gt; 0">$(_CoreOneWinformsParent2)</_CoreOneWinformsRepoRoot>
+        <_CoreOneWinformsRepoRoot Condition="'$(_CoreOneWinformsRepoRoot)' == '' and Exists('$(_CoreOneWinformsParent3)') and $([System.IO.Directory]::GetFiles('$(_CoreOneWinformsParent3)', '*.sln*').Length) &gt; 0">$(_CoreOneWinformsParent3)</_CoreOneWinformsRepoRoot>
+        <_CoreOneWinformsRepoRoot Condition="'$(_CoreOneWinformsRepoRoot)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'Directory.Packages.props'))</_CoreOneWinformsRepoRoot>
+        <_CoreOneWinformsRepoRoot Condition="'$(_CoreOneWinformsRepoRoot)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'Directory.Build.props'))</_CoreOneWinformsRepoRoot>
+        <_CoreOneWinformsRepoRoot Condition="'$(_CoreOneWinformsRepoRoot)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', '.gitignore'))</_CoreOneWinformsRepoRoot>
+        <_CoreOneWinformsRepoRoot Condition="'$(_CoreOneWinformsRepoRoot)' == ''">$(MSBuildProjectDirectory)</_CoreOneWinformsRepoRoot>
+        <_CoreOneWinformsRepoRoot>$(_CoreOneWinformsRepoRoot.TrimEnd('\').TrimEnd('/'))</_CoreOneWinformsRepoRoot>
+        <_CoreOneWinformsProjectDir>$(MSBuildProjectDirectory.TrimEnd('\').TrimEnd('/'))</_CoreOneWinformsProjectDir>
+    </PropertyGroup>
+
+    <Target Name="CoreOneWinformsProvisionAgentSkills"
+            BeforeTargets="BeforeBuild;Restore;ResolvePackageAssets"
+            Condition="'$(CoreOneWinformsInstallAgentSkills)' == 'true'">
+        <ItemGroup>
+            <_CoreOneWinformsSkillFiles Include="$(MSBuildThisFileDirectory)..\skills\**\*" />
+        </ItemGroup>
+        <Copy SourceFiles="@(_CoreOneWinformsSkillFiles)"
+              DestinationFiles="@(_CoreOneWinformsSkillFiles->'$(_CoreOneWinformsRepoRoot)\.github\skills\%(RecursiveDir)%(Filename)%(Extension)')"
+              SkipUnchangedFiles="true"
+              Retries="3"
+              RetryDelayMilliseconds="100"
+              ContinueOnError="true" />
+        <!-- Clean up any duplicate project-level skill folder when a solution/repo root above the project is used -->
+        <RemoveDir Directories="$(_CoreOneWinformsProjectDir)\.github\skills\coreone-winforms"
+                   Condition="'$(_CoreOneWinformsRepoRoot)' != '$(_CoreOneWinformsProjectDir)' and Exists('$(_CoreOneWinformsProjectDir)\.github\skills\coreone-winforms')"
+                   ContinueOnError="true" />
+        <RemoveDir Directories="$(_CoreOneWinformsProjectDir)\.github\skills"
+                   Condition="'$(_CoreOneWinformsRepoRoot)' != '$(_CoreOneWinformsProjectDir)' and Exists('$(_CoreOneWinformsProjectDir)\.github\skills') and $([System.IO.Directory]::GetFiles('$(_CoreOneWinformsProjectDir)\.github\skills').Length) == 0 and $([System.IO.Directory]::GetDirectories('$(_CoreOneWinformsProjectDir)\.github\skills').Length) == 0"
+                   ContinueOnError="true" />
+        <RemoveDir Directories="$(_CoreOneWinformsProjectDir)\.github"
+                   Condition="'$(_CoreOneWinformsRepoRoot)' != '$(_CoreOneWinformsProjectDir)' and Exists('$(_CoreOneWinformsProjectDir)\.github') and $([System.IO.Directory]::GetFiles('$(_CoreOneWinformsProjectDir)\.github').Length) == 0 and $([System.IO.Directory]::GetDirectories('$(_CoreOneWinformsProjectDir)\.github').Length) == 0"
+                   ContinueOnError="true" />
+    </Target>
+
+</Project>

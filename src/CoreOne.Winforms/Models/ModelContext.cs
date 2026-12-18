@@ -11,6 +11,7 @@ public class ModelContext : Disposable
     private const BindingFlags FLAGS = BindingFlags.Instance | BindingFlags.Public | BindingFlags.FlattenHierarchy;
     private readonly DataList<string, Metadata> DependencyMap = new(StringComparer.OrdinalIgnoreCase);
     private readonly Data<int, GroupDetail> Groups;
+    private readonly Dictionary<Metadata, PropertyGridItem> GridItems = [];
     private readonly DataList<Metadata, IWatchHandler> Registrations = [];
     private readonly Type Type;
     private ModelTransaction Transaction;
@@ -58,6 +59,7 @@ public class ModelContext : Disposable
     {
         Registrations.Clear();
         DependencyMap.Clear();
+        GridItems.Clear();
     }
 
     public void Commit()
@@ -87,14 +89,15 @@ public class ModelContext : Disposable
 
     public void NotifyPropertyChanged(object model, string propertyName, object? newValue)
     {
-        var kp = Registrations.FirstOrDefault(p => p.Key.Name.Matches(propertyName));
-        IsModified = true;
-        kp.Value?.Each(p => p.Refresh(model));
-
-        DependencyMap.Get(propertyName)
-               ?.Select(p => Registrations.TryGetValue(p, out var context) ? context : null)
-               ?.SelectMany(p => p is null ? [] : p)
-               ?.Each(p => p.Refresh(model));
+        foreach (var property in Properties)
+        {
+            if (property.Name.Matches(propertyName))
+            {
+                NotifyPropertyChanged(model, property, newValue, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+                return;
+            }
+        }
+        throw new ArgumentException($"Unknown model property '{propertyName}'.", nameof(propertyName));
     }
 
     public void RegisterContext(IWatchHandler context, object model)
@@ -105,6 +108,8 @@ public class ModelContext : Disposable
         context.Dependencies.Each(p => DependencyMap.Add(p, context.Property));
     }
 
+    internal void RegisterGridItem(PropertyGridItem item) => GridItems[item.Property] = item;
+
     public void Rollback()
     {
         IsModified = false;
@@ -114,8 +119,64 @@ public class ModelContext : Disposable
 
     protected override void OnDispose()
     {
+        PropertyChanged.Dispose();
         Transaction.Dispose();
         base.OnDispose();
+    }
+
+    private void NotifyPropertyChanged(object model, Metadata property, object? value, HashSet<string> path)
+    {
+        if (!path.Add(property.Name))
+            throw new InvalidOperationException($"Cyclic watch dependency detected for '{property.Name}'.");
+
+        try
+        {
+            IsModified = true;
+            PropertyChanged.OnNext(new ModelPropertyChanged(property, model, value));
+
+            var handlers = new HashSet<IWatchHandler>();
+            if (Registrations.TryGetValue(property, out var ownHandlers))
+                handlers.UnionWith(ownHandlers);
+            foreach (var dependent in DependencyMap.Get(property.Name) ?? [])
+            {
+                if (Registrations.TryGetValue(dependent, out var dependentHandlers))
+                    handlers.UnionWith(dependentHandlers);
+            }
+
+            foreach (var handler in handlers)
+            {
+                var before = Properties.Select(p => p.GetValue(model)).ToArray();
+                handler.Refresh(model);
+                var changes = Properties
+                    .Select((p, index) => (Property: p, Value: p.GetValue(model), Previous: before[index]))
+                    .Where(p => !Equals(p.Value, p.Previous))
+                    .ToArray();
+                foreach (var change in changes)
+                {
+                    if (!Equals(change.Value, change.Property.GetValue(model)))
+                        continue;
+                    if (GridItems.TryGetValue(change.Property, out var item))
+                    {
+                        item.InputControl.CrossThread(() => {
+                            item.ControlContext.UnbindEvent();
+                            try
+                            {
+                                item.SetValue(change.Value);
+                            }
+                            finally
+                            {
+                                item.ControlContext.BindEvent();
+                            }
+                        });
+                    }
+                    NotifyPropertyChanged(model, change.Property, change.Value, path);
+                }
+            }
+        }
+        finally
+        {
+            path.Remove(property.Name);
+        }
     }
 
     public record GroupEntry(List<Metadata> Properties, int GroupId, int Priority);

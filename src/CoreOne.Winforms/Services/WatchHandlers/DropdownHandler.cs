@@ -7,25 +7,36 @@ public class DropdownHandler(IServiceProvider services) : WatchFactoryFromAttrib
     private class DropdownHanderInstance(IDropdownSourceProvider provider, PropertyGridItem gridItem) : WatchHandler(gridItem.Property), IWatchHandler
     {
         private readonly ComboBox ComboBox = (ComboBox)gridItem.InputControl;
+        private object BoundModel = default!;
 
-        protected override void OnInitialize(object model) => provider.Initialize(this);
-
-        protected override void OnRefresh(object model, bool isFirst) => _ = RefreshItemsAsync(model);
-
-        private void RefreshItems(IEnumerable<DropdownItem> items)
+        protected override void OnInitialize(object model)
         {
-            gridItem.ControlContext.UnbindEvent();
+            BoundModel = model;
+            provider.Initialize(this);
+        }
+
+        protected override void OnRefresh(object model, bool isFirst) => _ = RefreshItemsAsync(BoundModel);
+
+        private void RefreshItems(object model, IEnumerable<DropdownItem> items)
+        {
             ArgumentNullException.ThrowIfNull(items);
 
             var itemList = items.ToList();
             ComboBox.CrossThread(() => {
-                var previousValue = ComboBox.SelectedItem is DropdownItem item ? item.Value : null;
-
-                ComboBox.DataSource = itemList;
-                ComboBox.DisplayMember = nameof(DropdownItem.Display);
-                RestoreSelection(previousValue, itemList);
+                gridItem.ControlContext.UnbindEvent();
+                try
+                {
+                    var previousValue = Property.GetValue(model);
+                    ComboBox.BindingContext ??= new BindingContext();
+                    ComboBox.DataSource = itemList;
+                    ComboBox.DisplayMember = nameof(DropdownItem.Display);
+                    RestoreSelection(previousValue, itemList);
+                }
+                finally
+                {
+                    gridItem.ControlContext.BindEvent();
+                }
             });
-            gridItem.ControlContext.BindEvent();
         }
 
         private async Task RefreshItemsAsync(object model)
@@ -33,12 +44,12 @@ public class DropdownHandler(IServiceProvider services) : WatchFactoryFromAttrib
             if (provider is IDropdownSourceProviderSync syncProvider)
             {
                 var items = syncProvider.GetItems(model);
-                RefreshItems(items);
+                RefreshItems(model, items);
             }
             else if (provider is IDropdownSourceProviderAsync asyncProvider)
             {
                 var items = await asyncProvider.GetItemsAsync(model);
-                RefreshItems(items);
+                RefreshItems(model, items);
             }
         }
 
@@ -49,7 +60,7 @@ public class DropdownHandler(IServiceProvider services) : WatchFactoryFromAttrib
             {
                 foreach (var dropdownItem in itemList)
                 {
-                    if (dropdownItem.Value == previousValue)
+                    if (Equals(dropdownItem.Value, previousValue))
                     {
                         ComboBox.SelectedItem = dropdownItem;
                         return;
@@ -57,11 +68,7 @@ public class DropdownHandler(IServiceProvider services) : WatchFactoryFromAttrib
                 }
             }
 
-            // Select first item if available
-            if (ComboBox.Items.Count > 0)
-            {
-                ComboBox.SelectedIndex = 0;
-            }
+            ComboBox.SelectedIndex = -1;
         }
     }
 

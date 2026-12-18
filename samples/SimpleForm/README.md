@@ -131,18 +131,19 @@ var serviceProvider = services.BuildServiceProvider();
 ```csharp
 // Create ModelControl
 _modelControl = new ModelControl(_services, _modelBinder);
+var token = this.CreateSToken();
 
 // Subscribe to property changes
-_modelControl.PropertyChanged?.Subscribe(change =>
+_modelControl.PropertyChanged.Subscribe(change =>
 {
-    Console.WriteLine($"Property changed: {change.PropertyName}");
-});
+    Console.WriteLine($"Property changed: {change.Property.Name}");
+}, token);
 
 // Subscribe to save event
 _modelControl.SaveClicked += OnSaveClicked;
 
 // Bind the model (generates controls automatically)
-_modelControl.SetModel(_customer);
+_modelControl.SetModel(new ModelContext(_customer));
 ```
 
 ### 4. Handling Save

@@ -61,8 +61,14 @@ public class ComputeHandler : WatchFactoryFromAttribute<ComputeAttribute>, IWatc
                 result = Convert.ChangeType(result, Property.FPType);
                 Property.SetValue(model, result);
                 gridItem.ControlContext.UnbindEvent();
-                gridItem.SetValue(result);
-                gridItem.ControlContext.BindEvent();
+                try
+                {
+                    gridItem.SetValue(result);
+                }
+                finally
+                {
+                    gridItem.ControlContext.BindEvent();
+                }
             }
         }
     }

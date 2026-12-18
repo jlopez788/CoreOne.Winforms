@@ -1,4 +1,5 @@
-﻿using CoreOne.Winforms.Events;
+﻿using CoreOne.Reactive;
+using CoreOne.Winforms.Events;
 
 namespace CoreOne.Winforms.Controls;
 
@@ -14,15 +15,22 @@ public partial class ModelControl : UserControl
     private readonly IModelBinder? ModelBinder;
     private readonly IServiceProvider Services = default!;
     private ModelContext? Current;
+    private SToken? PropertyChangedToken;
     private Size IdealSize = new(1, 1);
     public OButton BtnSave { get; private set; } = default!;
     public bool IsDirty => Current?.IsModified ?? false;
+    public Subject<ModelPropertyChanged> PropertyChanged { get; } = new();
 
     public ModelControl()
     {
+        Disposed += (_, _) => {
+            PropertyChangedToken?.Dispose();
+            Current?.Clear();
+            PropertyChanged.Dispose();
+        };
     }
 
-    public ModelControl(IServiceProvider services, IModelBinder modelBinder)
+    public ModelControl(IServiceProvider services, IModelBinder modelBinder) : this()
     {
         Services = services;
         ModelBinder = modelBinder;
@@ -54,11 +62,15 @@ public partial class ModelControl : UserControl
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        // Store the context
+        PropertyChangedToken?.Dispose();
+        Current?.Clear();
+        PropertyChangedToken = SToken.Create();
         Current = context;
+        context.PropertyChanged.Subscribe(PropertyChanged.OnNext, PropertyChangedToken);
 
         // Clear only the data container, not PnlControls
         PnlView.ClearControls();
+        context.Clear();
 
         // Bind the model and get the container
         var container = ModelBinder?.BindModel(context);

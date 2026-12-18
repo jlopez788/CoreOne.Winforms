@@ -37,6 +37,7 @@ public class ModelBinder(IServiceProvider services, IGridLayoutManager layoutMan
                 var gridItem = itemFactory.CreatePropertyGridItem(controlFactory, property, model, value => onValueChanged(property, value), ErrorProvider);
                 if (gridItem != null)
                 {
+                    context.RegisterGridItem(gridItem);
                     Handlers
                         .Select(p => p.CreateInstance(gridItem))
                         .ExcludeNulls()
