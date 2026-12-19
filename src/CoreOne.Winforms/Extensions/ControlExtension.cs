@@ -5,6 +5,18 @@ namespace CoreOne.Winforms.Extensions;
 
 public static class ControlExtension
 {
+    public static IResult ApplyTheme(this Control? control, IThemeManager? themeManager) =>
+        control is null || themeManager is null
+            ? Result.Fail("Control and theme manager are required.")
+            : themeManager.ApplyTheme(control);
+
+    public static IDisposable BindTheme(this Control control, IThemeManager themeManager)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        ArgumentNullException.ThrowIfNull(themeManager);
+        return themeManager.BindTheme(control);
+    }
+
     [return: NotNullIfNotNull(nameof(parent))]
     public static TControl? AddControls<TControl>(this TControl? parent, IEnumerable<Control>? controls, bool resumeLayout = false) where TControl : Control
     {

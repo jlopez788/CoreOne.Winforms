@@ -6,4 +6,5 @@ global using CoreOne.Results;
 global using CoreOne.Services;
 global using CoreOne.Winforms.Extensions;
 global using CoreOne.Winforms.Models;
+global using CoreOne.Winforms.Theming;
 global using Timer = System.Windows.Forms.Timer;

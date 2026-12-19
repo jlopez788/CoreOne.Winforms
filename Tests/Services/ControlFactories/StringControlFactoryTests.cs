@@ -1,3 +1,4 @@
+using CoreOne.Winforms.Attributes;
 using CoreOne.Winforms.Services.ControlFactories;
 using CoreOne.Reflection;
 using System.Windows.Forms;
@@ -96,11 +97,37 @@ public class StringControlFactoryTests
         Assert.That(textBox.Text, Is.EqualTo(string.Empty));
     }
 
+    [Test]
+    public void CreateControl_WithPlaceholderAttribute_SetsPlaceholderText()
+    {
+        var property = CreateMetadata(typeof(TestModel), nameof(TestModel.Website));
+        var model = new TestModel();
+
+        var context = _factory.CreateControl(property, model, _ => { });
+        var textBox = (TextBox)context!.Control;
+
+        Assert.That(textBox.PlaceholderText, Is.EqualTo("https://example.com"));
+    }
+
+    [Test]
+    public void CreateControl_WithoutPlaceholderAttribute_LeavesPlaceholderEmpty()
+    {
+        var property = CreateMetadata(typeof(TestModel), nameof(TestModel.Name));
+        var model = new TestModel();
+
+        var context = _factory.CreateControl(property, model, _ => { });
+        var textBox = (TextBox)context!.Control;
+
+        Assert.That(textBox.PlaceholderText, Is.Empty);
+    }
+
     private static Metadata CreateMetadata(Type type, string propertyName) => MetaType.GetMetadata(type, propertyName);
 
     private class TestModel
     {
         public string Name { get; set; } = "";
+        [Placeholder("https://example.com")]
+        public string Website { get; set; } = "";
         public int Age { get; set; }
     }
 }

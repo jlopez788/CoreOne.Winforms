@@ -23,8 +23,32 @@ public static partial class WindowsApi
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+
+        public readonly int Width => Right - Left;
+        public readonly int Height => Bottom - Top;
+    }
+
     [DllImport("user32.dll")]
     public static extern IntPtr GetDC(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetParent(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll", EntryPoint = "SendMessage", CharSet = CharSet.Auto)]
+    public static extern IntPtr SendMessageRect(IntPtr hWnd, int Msg, IntPtr wParam, ref RECT lParam);
 
     [DllImport("user32")]
     public static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wparam, IntPtr lparam);
@@ -38,11 +62,52 @@ public static partial class WindowsApi
     [DllImport("user32.dll")]
     public static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
     public static extern int SendMessage(IntPtr hWnd, int Msg, int wParam, int lParam);
+
+    [DllImport("user32.dll", EntryPoint = "SendMessage", CharSet = CharSet.Auto)]
+    public static extern IntPtr SendMessagePtr(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("uxtheme.dll", EntryPoint = "#133", SetLastError = true)]
+    public static extern bool AllowDarkModeForWindow(IntPtr hWnd, bool allow);
+
+    [DllImport("uxtheme.dll", EntryPoint = "#135", SetLastError = true)]
+    public static extern int SetPreferredAppMode(int preferredAppMode);
 
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    public static extern int SetWindowTheme(IntPtr hWnd, string? pszSubAppName, string? pszSubIdList);
+
+    private static int DarkModeInitialized;
+
+    public static void ApplyScrollbarTheme(IntPtr handle, bool isDark)
+    {
+        if (handle == IntPtr.Zero)
+            return;
+
+        Utility.Try(() => {
+            if (isDark && Interlocked.Exchange(ref DarkModeInitialized, 1) == 0)
+            {
+                _ = SetPreferredAppMode(1); // AllowDark
+            }
+
+            _ = AllowDarkModeForWindow(handle, isDark);
+            _ = SetWindowTheme(handle, isDark ? "DarkMode_Explorer" : "Explorer", null);
+            _ = SetWindowPos(
+                handle,
+                IntPtr.Zero,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+        });
+    }
 
     public static void ShowToFront(IntPtr window)
     {

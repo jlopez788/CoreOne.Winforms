@@ -1,4 +1,5 @@
 ﻿using CoreOne.Drawing;
+using CoreOne.Reactive;
 using CoreOne.Winforms.Controls;
 using CoreOne.Winforms.Events;
 using CoreOne.Winforms.Native;
@@ -56,9 +57,11 @@ public class OneForm : Form
         }
     }
 
+    private const int DwmwaUseImmersiveDarkMode = 20;
     private readonly LoadingCircle BarberPole = new();
     private readonly FlickerFreePanel PAsyncPanel = new();
     private readonly AsyncTaskQueue Queue = new(4);
+    private ITheme? BoundTheme;
     private int ReferenceCount = 0;
     public override Size MaximumSize {
         get => !IsAsyncBusy ? base.MaximumSize : Size;
@@ -78,6 +81,22 @@ public class OneForm : Form
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
 
         InitializeComponent();
+    }
+
+    public IDisposable BindTheme(IThemeManager themeManager)
+    {
+        ArgumentNullException.ThrowIfNull(themeManager);
+
+        var binding = themeManager.BindTheme(this);
+        themeManager.ThemeChanged.Subscribe(theme => {
+            BoundTheme = theme;
+            if (!IsDisposed)
+            {
+                this.CrossThread(() => OnThemeApplied(theme));
+            }
+        }, Token);
+
+        return binding;
     }
 
     public void ChangeView(ViewEventArgs e) => OnChangeView(this, e);
@@ -115,6 +134,32 @@ public class OneForm : Form
     protected virtual void OnChangeView(object sender, ViewEventArgs e) => Controls.OfType<AnimatedPanel>()
           .FirstOrDefault()
           .CrossThread(p => p.ChangeView(e));
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (BoundTheme is not null)
+        {
+            ApplyTitleBarTheme(BoundTheme.IsDark);
+        }
+    }
+
+    protected virtual void OnThemeApplied(ITheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        PAsyncPanel.BackColor = theme.Palette.CanvasBg;
+        BarberPole.Color = theme.Palette.AccentPrimary;
+        if (IsHandleCreated)
+        {
+            ApplyTitleBarTheme(theme.IsDark);
+        }
+    }
+
+    private void ApplyTitleBarTheme(bool isDark)
+    {
+        var darkValue = isDark ? 1 : 0;
+        _ = WindowsApi.DwmSetWindowAttribute(Handle, DwmwaUseImmersiveDarkMode, ref darkValue, sizeof(int));
+    }
 
     protected override void OnLoad(EventArgs e)
     {

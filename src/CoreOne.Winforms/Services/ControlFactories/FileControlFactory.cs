@@ -62,7 +62,8 @@ public class FileControlFactory : IControlFactory
             Size = new Size(panelWidth - 32, 24),
             Anchor = AnchorStyles.Left | AnchorStyles.Right,
             Enabled = false,
-            ReadOnly=true
+            ReadOnly = true,
+            PlaceholderText = property.GetCustomAttribute<PlaceholderAttribute>()?.Text ?? string.Empty
         };
         var button = new Button {
             Text = "...",

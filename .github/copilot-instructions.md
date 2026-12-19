@@ -1,3 +1,8 @@
+## Token-Efficient Context & Skill Usage (Read First)
+- **Do NOT read or grep `src/CoreOne.Winforms/**` or `src/CoreOne.Drawing/**` just to look up API signatures when consuming them** (e.g., when writing tests, samples, or new features).
+- Instead, consult the **`coreone-winforms` skill** at [.github/skills/coreone-winforms/SKILL.md](skills/coreone-winforms/SKILL.md) (and [api-signatures.md](skills/coreone-winforms/references/api-signatures.md)), and the **`coreone` skill** at [.github/skills/coreone/SKILL.md](skills/coreone/SKILL.md) for foundational `CoreOne` APIs.
+- Only read files in `src/CoreOne.Winforms/**` or `src/CoreOne.Drawing/**` when you are directly modifying or debugging the implementation of those specific source files.
+
 ## Project Overview
 
 **CoreOne.Winforms** is a modern WinForms library providing dynamic model-based form generation with automatic two-way data binding, extensible handler pipeline, themed controls, and smooth animations. Built for .NET 9.0.

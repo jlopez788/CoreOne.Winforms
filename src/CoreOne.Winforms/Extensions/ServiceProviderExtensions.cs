@@ -8,10 +8,13 @@ public static class ServiceProviderExtensions
 {
     public static IServiceCollection AddControlFactoriesFromTypeAssembly<T>(this IServiceCollection services) where T : class => RegisterWatchContextHandlers<T, IControlFactory>(services);
 
+    public static IServiceCollection AddControlStylersFromTypeAssembly<T>(this IServiceCollection services) where T : class => RegisterWatchContextHandlers<T, IControlStyler>(services);
+
     public static IServiceCollection AddFormServices(this IServiceCollection services)
     {
         services
             .AddControlFactoriesFromTypeAssembly<IControlFactory>()
+            .AddControlStylersFromTypeAssembly<IControlStyler>()
             .AddWatchHandlersFromTypeAssembly<IWatchFactory>()
             .AddSingleton<FormContainerHostService>()
             .AddSingleton<IPropertyGridItemFactory, PropertyGridItemFactory>()
@@ -19,7 +22,24 @@ public static class ServiceProviderExtensions
             .AddSingleton<IModelBinder, ModelBinder>()
             .TryAddScoped<TargetCreator>();
 
+        services.TryAddSingleton<ITheme>(_ => ThemePreset.Light.CreateTheme());
+        services.TryAddSingleton<IThemeManager, ThemeManager>();
+
         return services;
+    }
+
+    public static IServiceCollection AddTheme(this IServiceCollection services, ITheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        services.Replace(ServiceDescriptor.Singleton<ITheme>(theme));
+        services.TryAddSingleton<IThemeManager, ThemeManager>();
+        return services;
+    }
+
+    public static IServiceCollection AddTheme(this IServiceCollection services, ThemePreset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        return services.AddTheme(preset.CreateTheme());
     }
 
     public static IServiceCollection AddWatchHandlersFromTypeAssembly<T>(this IServiceCollection services) where T : class => RegisterWatchContextHandlers<T, IWatchFactory>(services);

@@ -2,6 +2,8 @@
 
 public static partial class WindowsApi
 {
+    public const int DTM_GETMONTHCAL = 0x1008;
+    public const int MCM_GETMINREQRECT = 0x1009;
     public const int HTCAPTION = 0x2;
     public const int HWND_BROADCAST = 0xffff;
     public const int SW_SHOWNA = 8;

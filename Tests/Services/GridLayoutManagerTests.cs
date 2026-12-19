@@ -167,6 +167,8 @@ public class GridLayoutManagerTests
         Assert.Multiple(() => {
             Assert.That(panel.Controls.Count, Is.EqualTo(2));
             Assert.That(height, Is.EqualTo(90)); // 2 rows * 45
+            Assert.That(panel.RowCount, Is.EqualTo(2));
+            Assert.That(panel.RowStyles.Count, Is.EqualTo(2));
         });
     }
 

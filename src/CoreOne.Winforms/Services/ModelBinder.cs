@@ -12,6 +12,7 @@ public class ModelBinder(IServiceProvider services, IGridLayoutManager layoutMan
     private readonly ErrorProvider ErrorProvider = new();
     private readonly List<IControlFactory> Factories = [.. services.GetRequiredService<IEnumerable<IControlFactory>>().OrderByDescending(p => p.Priority)];
     private readonly List<IWatchFactory> Handlers = [.. services.GetRequiredService<IEnumerable<IWatchFactory>>().OrderByDescending(p => p.Priority)];
+    private readonly IThemeManager? ThemeManager = services.GetService<IThemeManager>();
 
     public Subject<ModelPropertyChanged> PropertyChanged { get; } = new();
 
@@ -57,6 +58,8 @@ public class ModelBinder(IServiceProvider services, IGridLayoutManager layoutMan
                     var groupBox = new GroupBox {
                         Text = gc?.Title ?? "<>",
                         Size = new Size(control.Width + 20, control.Height + 52),
+                        AutoSize = true,
+                        AutoSizeMode = AutoSizeMode.GrowAndShrink,
                         Dock = DockStyle.Fill
                     };
                     var span = context.GetGridColumnSpan(group.GroupId);
@@ -74,7 +77,7 @@ public class ModelBinder(IServiceProvider services, IGridLayoutManager layoutMan
         var cells = layoutManager.CalculateLayout(allGroups);
         var (flow, outerHeight) = layoutManager.RenderLayout(cells);
         flow.ParentChanged += (s, e) => ErrorProvider.ContainerControl = flow.FindForm();
-        //flow.CellBorderStyle = TableLayoutPanelCellBorderStyle.Single;
+        ThemeManager?.ApplyTheme(flow);
         return flow;
 
         void onValueChanged(Metadata property, object? value)

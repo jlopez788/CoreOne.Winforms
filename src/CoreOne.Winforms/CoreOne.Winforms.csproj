@@ -28,7 +28,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="CoreOne" Version="1.8.0.1" />
+        <PackageReference Include="CoreOne" Version="1.8.2" />
     </ItemGroup>
 
     <ItemGroup>

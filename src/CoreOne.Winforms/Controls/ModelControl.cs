@@ -14,8 +14,10 @@ public partial class ModelControl : UserControl
     public event EventHandler<ModelSavedEventArgs>? SaveClicked;
     private readonly IModelBinder? ModelBinder;
     private readonly IServiceProvider Services = default!;
+    private readonly IThemeManager? ThemeManager;
     private ModelContext? Current;
     private SToken? PropertyChangedToken;
+    private IDisposable? ThemeSubscription;
     private Size IdealSize = new(1, 1);
     public OButton BtnSave { get; private set; } = default!;
     public bool IsDirty => Current?.IsModified ?? false;
@@ -25,6 +27,7 @@ public partial class ModelControl : UserControl
     {
         Disposed += (_, _) => {
             PropertyChangedToken?.Dispose();
+            ThemeSubscription?.Dispose();
             Current?.Clear();
             PropertyChanged.Dispose();
         };
@@ -34,10 +37,15 @@ public partial class ModelControl : UserControl
     {
         Services = services;
         ModelBinder = modelBinder;
+        ThemeManager = services?.GetService(typeof(IThemeManager)) as IThemeManager;
 
         InitializeComponent();
 
         AddSaveButton(PnlControls.Size);
+        if (ThemeManager is not null)
+        {
+            ThemeSubscription = ThemeManager.BindTheme(this);
+        }
     }
 
     public void AcceptChanges()
@@ -77,12 +85,19 @@ public partial class ModelControl : UserControl
         if (container is null)
             return;
 
-        container.Dock = DockStyle.Fill;
+        container.AutoScroll = false;
+        container.AutoSize = true;
+        container.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        container.Dock = DockStyle.Top;
+
+        PnlView.AutoScrollPosition = Point.Empty;
         PnlView.Controls.Add(container);
         container.BringToFront();
+        ThemeManager?.ApplyTheme(container);
 
-        // Ensure PnlControls is on top
-        PnlControls.BringToFront();
+        // Keep PnlControls docked first at the bottom so PnlView fills only the area above it
+        PnlControls.SendToBack();
+        PnlView.BringToFront();
     }
 
     protected virtual void OnSaveClicked()
@@ -105,7 +120,8 @@ public partial class ModelControl : UserControl
             Width = 120,
             Height = 30,
             Anchor = AnchorStyles.Bottom,
-            BackColor = Color.FromArgb(0, 120, 215),
+            ThemeType = ThemeType.Primary,
+            BackColor = Color.FromArgb(37, 99, 235),
             ForeColor = Color.White,
             Cursor = Cursors.Hand,
             Font = new Font(Font.FontFamily, 10, FontStyle.Regular)

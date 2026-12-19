@@ -56,8 +56,8 @@ public class GridLayoutManager : IGridLayoutManager
             return (CreateLayoutPanel(0), 0);
         }
         
-        var maxRow = cellsList.Max(r => r.Row);
-        var layoutPanel = CreateLayoutPanel(maxRow);
+        var rowCount = cellsList.Max(r => r.Row) + 1;
+        var layoutPanel = CreateLayoutPanel(rowCount);
         layoutPanel.SuspendLayout();
         foreach (var cell in cellsList)
         {
@@ -65,10 +65,10 @@ public class GridLayoutManager : IGridLayoutManager
             layoutPanel.SetColumnSpan(cell.Control, (int)cell.ColumnSpan);
         }
 
-        layoutPanel.Height = (maxRow + 1) * RowHeight;
+        layoutPanel.Height = rowCount * RowHeight;
 
         layoutPanel.ResumeLayout();
-        return (layoutPanel, (maxRow + 1) * RowHeight);
+        return (layoutPanel, rowCount * RowHeight);
     }
 
     /// <summary>
@@ -87,7 +87,7 @@ public class GridLayoutManager : IGridLayoutManager
         var layoutPanel = new TableLayoutPanel {
             Dock = DockStyle.Fill,
             AutoSize = true,
-            AutoScroll = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             ColumnCount = MaxColumns,
             RowCount = rowCount,
             Padding = new Padding(10)

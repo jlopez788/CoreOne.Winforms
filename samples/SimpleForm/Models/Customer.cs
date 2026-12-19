@@ -13,6 +13,7 @@ namespace SimpleFormExample.Models;
 public class Customer
 {
     [Group(1)]
+    [Placeholder("XXX-XX-XXXX")]
     [GridColumn(GridColumnSpan.Half)]
     public string SSN { get; set; } = string.Empty;
 
@@ -53,6 +54,11 @@ public class Customer
     [ReadOnly(true)]
     [GridColumn(GridColumnSpan.Half)]
     public string? Phone { get; set; }
+
+    [Group(3)]
+    [Placeholder("https://example.com")]
+    [GridColumn(GridColumnSpan.Full)]
+    public string? Website { get; set; }
 
     [Group(4)]
     [Required]

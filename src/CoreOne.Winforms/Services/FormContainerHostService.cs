@@ -2,18 +2,29 @@
 
 namespace CoreOne.Winforms.Services;
 
-public class FormContainerHostService(IEnumerable<IHostedService> hostedServices) : IAsyncDisposable
+public class FormContainerHostService(IEnumerable<IHostedService> hostedServices) : IAsyncDisposable, IDisposable
 {
     private readonly AToken Token = AToken.Create();
-    private bool _stopped;
+    private int Disposed;
+    private int Stopped;
+
+    public void Dispose()
+    {
+        if (Volatile.Read(ref Disposed) != 0)
+            return;
+
+        Task.Run(() => DisposeAsync().AsTask()).GetAwaiter().GetResult();
+    }
 
     public async ValueTask DisposeAsync()
     {
-        if (!_stopped)
+        if (Interlocked.Exchange(ref Disposed, 1) != 0)
+            return;
+
+        if (Volatile.Read(ref Stopped) == 0)
             await Stop();
 
         await Token.DisposeAsync();
-
         GC.SuppressFinalize(this);
     }
 
@@ -21,7 +32,9 @@ public class FormContainerHostService(IEnumerable<IHostedService> hostedServices
 
     public async ValueTask Stop()
     {
-        _stopped = true;
+        if (Interlocked.Exchange(ref Stopped, 1) != 0)
+            return;
+
         await ExecuteHostedServices((p, ct) => p.StopAsync(ct), Token);
     }
 

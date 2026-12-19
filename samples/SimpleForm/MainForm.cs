@@ -4,36 +4,47 @@ using CoreOne.Reactive;
 using CoreOne.Winforms;
 using CoreOne.Winforms.Controls;
 using CoreOne.Winforms.Events;
+using CoreOne.Winforms.Forms;
 using CoreOne.Winforms.Models;
+using CoreOne.Winforms.Theming;
 using Microsoft.Extensions.DependencyInjection;
 using SimpleFormExample.Models;
 
 namespace SimpleFormExample;
 
 /// <summary>
-/// Main form demonstrating CoreOne.Winforms ModelControl usage
+/// Main form demonstrating CoreOne.Winforms ModelControl and live theme toggling
 /// </summary>
-public partial class MainForm : Form
+public partial class MainForm : OneForm
 {
-    private readonly IModelBinder _modelBinder;
-    private readonly IServiceProvider _services;
-    private Customer _customer = null!;
-    private ModelControl? _modelControl;
-    private SToken Token;
+    private readonly IModelBinder ModelBinder;
+    private readonly IServiceProvider Services;
+    private readonly IThemeManager ThemeManager;
+    private readonly List<(SampleTheme Theme, ToolStripMenuItem MenuItem)> ThemeMenuItems = [];
+    private Customer Customer = null!;
+    private ModelControl? ModelControl;
+    private MenuStrip MenuBar = null!;
+    private Label TitleLabel = null!;
+    private Label InstructionLabel = null!;
+    private ComboBox ThemeCombo = null!;
+    private OButton BtnToggleTheme = null!;
+    private int ActiveThemeIndex;
+    private bool IsUpdatingThemePicker;
 
     public MainForm(IServiceProvider services)
     {
-        Token = this.CreateSToken();
-        _services = services;
-        _modelBinder = services.GetRequiredService<IModelBinder>();
+        Services = services;
+        ModelBinder = services.GetRequiredService<IModelBinder>();
+        ThemeManager = services.GetRequiredService<IThemeManager>();
 
         InitializeComponent();
         LoadCustomer();
+        BindTheme(ThemeManager);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (_modelControl != null && _modelControl.IsDirty)
+        if (ModelControl != null && ModelControl.IsDirty)
         {
             var result = MessageBox.Show(
                 this,
@@ -51,15 +62,27 @@ public partial class MainForm : Form
         base.OnFormClosing(e);
     }
 
+    protected override void OnThemeApplied(ITheme theme)
+    {
+        base.OnThemeApplied(theme);
+
+        MenuBar.BackColor = theme.Palette.HeaderBg;
+        MenuBar.ForeColor = theme.Palette.TextPrimary;
+        TitleLabel.ForeColor = theme.Palette.AccentPrimary;
+        TitleLabel.Font = theme.Typography.GetFont(16f, FontStyle.Bold);
+        InstructionLabel.ForeColor = theme.Palette.TextMuted;
+
+        SyncThemeSelection(theme.Name);
+    }
+
     private void InitializeComponent()
     {
         Text = "CoreOne.Winforms - Simple Form Example";
         Size = new Size(800, 700);
-        BackColor = Color.White;
         StartPosition = FormStartPosition.CenterScreen;
 
         // Add menu strip
-        var menuStrip = new MenuStrip {
+        MenuBar = new MenuStrip {
             Location = new Point(0, 0),
             Dock = DockStyle.Top
         };
@@ -68,41 +91,128 @@ public partial class MainForm : Form
         fileMenu.DropDownItems.Add(new ToolStripMenuItem("Reset", null, (s, e) => ResetForm()));
         fileMenu.DropDownItems.Add(new ToolStripSeparator());
         fileMenu.DropDownItems.Add(new ToolStripMenuItem("Exit", null, (s, e) => Close()));
-        menuStrip.Items.Add(fileMenu);
+        MenuBar.Items.Add(fileMenu);
+
+        var themeMenu = new ToolStripMenuItem("Theme");
+        foreach (var sampleTheme in SampleTheme.All)
+        {
+            var menuItem = new ToolStripMenuItem(sampleTheme.Description, null, (s, e) => SelectTheme(sampleTheme));
+            themeMenu.DropDownItems.Add(menuItem);
+            ThemeMenuItems.Add((sampleTheme, menuItem));
+        }
+        themeMenu.DropDownItems.Add(new ToolStripSeparator());
+        themeMenu.DropDownItems.Add(new ToolStripMenuItem("Next Theme", null, (s, e) => CycleTheme()));
+        MenuBar.Items.Add(themeMenu);
 
         var helpMenu = new ToolStripMenuItem("Help");
         helpMenu.DropDownItems.Add(new ToolStripMenuItem("About", null, (s, e) => ShowAbout()));
-        menuStrip.Items.Add(helpMenu);
+        MenuBar.Items.Add(helpMenu);
 
-        Controls.Add(menuStrip);
+        Controls.Add(MenuBar);
 
         // Add title label
-        var titleLabel = new Label {
+        TitleLabel = new Label {
             Text = "Customer Information",
             Font = new Font("Segoe UI", 16, FontStyle.Bold),
             AutoSize = true,
-            Location = new Point(20, 40),
-            ForeColor = Color.FromArgb(0, 120, 215)
+            Location = new Point(20, 40)
         };
-        Controls.Add(titleLabel);
+        Controls.Add(TitleLabel);
+
+        // Add theme selector + quick toggle button in top-right header
+        var themeLabel = new Label {
+            Text = "Theme:",
+            Tag = ThemeTags.FieldLabel,
+            AutoSize = true,
+            Location = new Point(455, 48),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right
+        };
+        Controls.Add(themeLabel);
+
+        ThemeCombo = new ComboBox {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Location = new Point(510, 44),
+            Width = 155,
+            Anchor = AnchorStyles.Top | AnchorStyles.Right
+        };
+        foreach (var sampleTheme in SampleTheme.All)
+        {
+            ThemeCombo.Items.Add(sampleTheme);
+        }
+        ThemeCombo.SelectedIndex = 0;
+        ThemeCombo.SelectedIndexChanged += (s, e) => {
+            if (!IsUpdatingThemePicker && ThemeCombo.SelectedItem is SampleTheme selected)
+            {
+                SelectTheme(selected);
+            }
+        };
+        Controls.Add(ThemeCombo);
+
+        BtnToggleTheme = new OButton {
+            Text = "Next Theme",
+            ThemeType = ThemeType.DefaultPrimary,
+            Location = new Point(673, 42),
+            Size = new Size(100, 28),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            Cursor = Cursors.Hand
+        };
+        BtnToggleTheme.Click += (s, e) => CycleTheme();
+        Controls.Add(BtnToggleTheme);
 
         // Add instruction label
-        var instructionLabel = new Label {
+        InstructionLabel = new Label {
             Text = "Fill out the customer information below. Watch how the State dropdown updates when you change Country, " +
-                   "and how the Total Score is computed automatically based on Rating and Active status.",
+                   "how the Total Score is computed automatically, and switch themes live from the header or Theme menu.",
             AutoSize = false,
-            Size = new Size(760, 50),
-            Location = new Point(20, 75),
-            Font = new Font("Segoe UI", 9),
-            ForeColor = Color.Gray
+            Size = new Size(760, 45),
+            Location = new Point(20, 80),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
         };
-        Controls.Add(instructionLabel);
+        Controls.Add(InstructionLabel);
+    }
+
+    private void SelectTheme(SampleTheme sampleTheme)
+    {
+        var index = SampleTheme.All.ToList().IndexOf(sampleTheme);
+        if (index >= 0)
+        {
+            ActiveThemeIndex = index;
+        }
+        ThemeManager.SetTheme(sampleTheme.CreateTheme());
+    }
+
+    private void CycleTheme()
+    {
+        ActiveThemeIndex = (ActiveThemeIndex + 1) % SampleTheme.All.Count;
+        SelectTheme(SampleTheme.All[ActiveThemeIndex]);
+    }
+
+    private void SyncThemeSelection(string themeName)
+    {
+        IsUpdatingThemePicker = true;
+        try
+        {
+            for (var i = 0; i < SampleTheme.All.Count; i++)
+            {
+                var isMatch = string.Equals(SampleTheme.All[i].Description, themeName, StringComparison.OrdinalIgnoreCase);
+                ThemeMenuItems[i].MenuItem.Checked = isMatch;
+                if (isMatch)
+                {
+                    ActiveThemeIndex = i;
+                    ThemeCombo.SelectedIndex = i;
+                }
+            }
+        }
+        finally
+        {
+            IsUpdatingThemePicker = false;
+        }
     }
 
     private void LoadCustomer()
     {
         // Create a new customer with sample data
-        _customer = new Customer {
+        Customer = new Customer {
             FirstName = "John",
             LastName = "Doe",
             Email = "john.doe@example.com",
@@ -117,14 +227,14 @@ public partial class MainForm : Form
         };
 
         // Remove existing ModelControl if present
-        if (_modelControl != null)
+        if (ModelControl != null)
         {
-            Controls.Remove(_modelControl);
-            _modelControl.Dispose();
+            Controls.Remove(ModelControl);
+            ModelControl.Dispose();
         }
 
         // Create new ModelControl
-        _modelControl = new ModelControl(_services, _modelBinder) {
+        ModelControl = new ModelControl(Services, ModelBinder) {
             Location = new Point(10, 135),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
             Width = ClientRectangle.Width - 20,
@@ -132,40 +242,26 @@ public partial class MainForm : Form
             AutoScroll = true
         };
 
-        // Subscribe to property changes (reactive pattern)
-        //var builder = new StringBuilder();
-        //var bounce = new Debounce(() => {
-        //    MessageBox.Show(builder.ToString(), "Updates", MessageBoxButtons.OK);
-        //    builder.Clear();
-        //}, 1500);
-        //_modelControl.PropertyChanged?.Subscribe(change => {
-        //    Console.WriteLine($"Property changed: {change.Property.Name} = {change.NewValue}");
+        ModelControl.SaveClicked += OnSaveClicked;
 
-        //    //builder.AppendLine($"Property changed: {change.Property.Name} = {change.NewValue}");
-        //    //bounce.Invoke();
-        //}, Token);
-
-        _modelControl.SaveClicked += OnSaveClicked;
-
-        var context = new ModelContext(_customer)
+        var context = new ModelContext(Customer)
             .AddGroup(new GroupDetail(1, "Encrypted", 10, GridColumnSpan.Full))
             .AddGroup(new GroupDetail(2, "Personal Information", 15, GridColumnSpan.Half))
             .AddGroup(new GroupDetail(3, "Contact", 60, GridColumnSpan.Half))
             .AddGroup(new GroupDetail(4, "Location", 70, GridColumnSpan.Half))
             .AddGroup(new GroupDetail(5, "Job?", 80, GridColumnSpan.Half))
             .AddGroup(new GroupDetail(6, "Active", 95, GridColumnSpan.Half))
-            .AddGroup(new GroupDetail(7, "Score", 90, GridColumnSpan.Half))
-            ;
+            .AddGroup(new GroupDetail(7, "Score", 90, GridColumnSpan.Half));
 
         context.PropertyChanged.Subscribe(change => {
             Console.WriteLine($"Property changed: {change.Property.Name} = {change.NewValue}");
         }, Token);
-        _modelControl.SetModel(context);
+        ModelControl.SetModel(context);
 
-        Controls.Add(_modelControl);
+        Controls.Add(ModelControl);
 
         // Adjust form height to fit all controls
-        Height = _modelControl.Bottom + 100;
+        Height = ModelControl.Bottom + 100;
     }
 
     private void OnSaveClicked(object? sender, ModelSavedEventArgs e)
@@ -206,15 +302,12 @@ public partial class MainForm : Form
             MessageBoxIcon.Information);
 
         // Mark as not dirty after successful save
-        if (_modelControl != null)
-        {
-            _modelControl.AcceptChanges();
-        }
+        ModelControl?.AcceptChanges();
     }
 
     private void ResetForm()
     {
-        if (_modelControl != null && _modelControl.IsDirty)
+        if (ModelControl != null && ModelControl.IsDirty)
         {
             var result = MessageBox.Show(
                 this,
@@ -225,7 +318,7 @@ public partial class MainForm : Form
 
             if (result == DialogResult.Yes)
             {
-                _modelControl.RejectChanges();
+                ModelControl.RejectChanges();
             }
         }
     }
@@ -237,14 +330,12 @@ public partial class MainForm : Form
             "CoreOne.Winforms Simple Form Example\n\n" +
             "This example demonstrates:\n" +
             "• Automatic form generation from model properties\n" +
-            "• Attribute-driven configuration\n" +
-            "• Two-way data binding\n" +
+            "• Live theme switching (Modern Light, Dark, System, and custom palettes)\n" +
+            "• Attribute-driven configuration & two-way data binding\n" +
             "• Cascading dropdowns (Country → State)\n" +
             "• Computed properties (Total Score)\n" +
             "• Conditional enabling (Active Notes)\n" +
-            "• Rating controls\n" +
-            "• Validation support\n" +
-            "• Dirty tracking and undo/redo",
+            "• Rating controls, validation, and dirty tracking",
             "About",
             MessageBoxButtons.OK,
             MessageBoxIcon.Information);

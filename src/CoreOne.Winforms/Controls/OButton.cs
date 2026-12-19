@@ -87,6 +87,18 @@ public class OButton : Control, IButtonControl
         }, Token);
     }
 
+    public void ApplyTheme(ITheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        StateManager.ApplyTheme(theme);
+        Font = theme.Typography.SemiBold;
+        BorderRadius = theme.Metrics.BorderRadius;
+        Border = ThemeType is ThemeType.Default or ThemeType.DefaultPrimary
+            ? theme.Metrics.InputBorderSize
+            : 0;
+        Invalidate();
+    }
+
     public void NotifyDefault(bool value) => Invalidate();
 
     public void PerformClick() => OnClick(EventArgs.Empty);
@@ -239,7 +251,8 @@ public class OButton : Control, IButtonControl
         g.FillPath(brush, path);
         if (BorderRadius > 0)
         {
-            g.FillPath(new SolidBrush(backColor), path);
+            using var radiusBrush = new SolidBrush(backColor);
+            g.FillPath(radiusBrush, path);
         }
         if (Border > 0)
         {

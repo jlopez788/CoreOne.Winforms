@@ -8,24 +8,19 @@ namespace CoreOne.Winforms.Services;
 /// <summary>
 /// Creates property grid items with vertical layout (label above control)
 /// </summary>
-public class PropertyGridItemFactory : IPropertyGridItemFactory
+public class PropertyGridItemFactory(IThemeManager? themeManager = null) : IPropertyGridItemFactory
 {
-    private readonly Func<Metadata, string?>[] DisplayAttributes;
+    private readonly Func<Metadata, string?>[] DisplayAttributes = [
+        m => GetName<DisplayAttribute>(m, p => p.Name),
+        m => GetName<DisplayNameAttribute>(m, p => p.DisplayName),
+        m => GetName<DescriptionAttribute>(m, p => p.Description),
+        m => string.Concat(m.Name.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + c : c.ToString()))
+    ];
 
-    public PropertyGridItemFactory()
+    private static string? GetName<T>(Metadata property, Func<T, string?> callback) where T : Attribute
     {
-        DisplayAttributes = [
-            m=>getName<DisplayAttribute>(m,p=>p.Name),
-            m=>getName<DisplayNameAttribute>(m,p=>p.DisplayName),
-            m=>getName<DescriptionAttribute>(m,p=>p.Description),
-            m=>string.Concat(m.Name.Select((c, i) => i > 0 && char.IsUpper(c) ? " " + c : c.ToString()))
-        ];
-
-        static string? getName<T>(Metadata property, Func<T, string?> callback) where T : Attribute
-        {
-            var attribute = property.GetCustomAttribute<T>();
-            return attribute is not null ? callback(attribute) : null;
-        }
+        var attribute = property.GetCustomAttribute<T>();
+        return attribute is not null ? callback(attribute) : null;
     }
 
     public PropertyGridItem? CreatePropertyGridItem(IControlFactory factory, Metadata property, object model, Action<object?> onValueChanged, ErrorProvider? errorProvider = null)
@@ -36,12 +31,15 @@ public class PropertyGridItemFactory : IPropertyGridItemFactory
         if (!factory.CanHandle(property))
             return null;
 
+        var metrics = themeManager?.Current.Metrics;
+
         // Create label
         var label = new Label {
             Text = Format(property),
+            Tag = ThemeTags.FieldLabel,
             AutoSize = true,
             Dock = DockStyle.Top,
-            Height = 20
+            Height = metrics?.LabelHeight ?? 20
         };
 
         // Create control - use special method for dropdowns that support refresh
@@ -51,8 +49,7 @@ public class PropertyGridItemFactory : IPropertyGridItemFactory
             return null;
 
         inputControl.Dock = DockStyle.Top;
-        inputControl.Height = 25;
-        inputControl.Padding = new Padding(0, 0, 20, 0); // Reserve space on right for ErrorProvider icon
+        inputControl.Height = metrics?.ControlHeight ?? 25;
 
         // Create container panel with vertical layout
         var container = new Panel {
