@@ -49,7 +49,8 @@ public class PropertyGridItemFactory(IThemeManager? themeManager = null) : IProp
             return null;
 
         inputControl.Dock = DockStyle.Top;
-        inputControl.Height = metrics?.ControlHeight ?? 25;
+        if (inputControl is not TextBox { Multiline: true })
+            inputControl.Height = metrics?.ControlHeight ?? 25;
 
         // Create container panel with vertical layout
         var container = new Panel {
@@ -59,7 +60,7 @@ public class PropertyGridItemFactory(IThemeManager? themeManager = null) : IProp
             Padding = new Padding(0, 0, 20, 0) // Extra padding on right for ErrorProvider icon
         };
 
-        var visible = property.GetCustomAttribute<VisibleWhenAttribute>()?.IsVisible;
+        var staticHidden = property.GetCustomAttributes<VisibleWhenAttribute>().Any(a => a.IsStatic && !a.IsVisible);
         container.Controls.Add(inputControl);
         container.Controls.Add(label); // Add label last so it appears on top with Dock.Top
 
@@ -79,7 +80,7 @@ public class PropertyGridItemFactory(IThemeManager? themeManager = null) : IProp
         GridColumnSpan GetColumnSpan(Metadata property)
         {
             var attribute = property.GetCustomAttribute<GridColumnAttribute>();
-            return visible.GetValueOrDefault(true) ?
+            return !staticHidden ?
                     attribute?.Span ?? GridColumnSpan.Default :
                     GridColumnSpan.None;
         }

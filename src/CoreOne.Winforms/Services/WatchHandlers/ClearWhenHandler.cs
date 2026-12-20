@@ -8,7 +8,7 @@ public class ClearWhenHandler : WatchFactoryFromAttribute<ClearWhenAttribute>, I
     {
         protected Lazy<object?> LazyValue { get; private set; } = default!;
 
-        protected override void OnCondiition(object model, IReadOnlyList<bool> flags)
+        protected override void OnCondition(object model, IReadOnlyList<bool> flags)
         {
             if (flags.Any(p => p))
             {

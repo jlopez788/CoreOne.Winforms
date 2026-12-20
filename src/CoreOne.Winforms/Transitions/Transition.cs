@@ -123,6 +123,33 @@ public class Transition(ITransitionType transitionMethod)
         TransitionManager.Instance.Register(this);
     }
 
+    public Task RunAsync(CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled(cancellationToken);
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationTokenRegistration registration = default;
+        if (cancellationToken.CanBeCanceled)
+        {
+            registration = cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+        }
+
+        void OnCompleted()
+        {
+            CompleteCallback = CompleteCallback.Remove(OnCompleted);
+            registration.Dispose();
+            if (cancellationToken.IsCancellationRequested)
+                tcs.TrySetCanceled(cancellationToken);
+            else
+                tcs.TrySetResult();
+        }
+
+        OnComplete(OnCompleted);
+        Run(cancellationToken);
+        return tcs.Task;
+    }
+
     private void MarkTransitionComplete()
     {
         Watch.Stop();

@@ -9,7 +9,7 @@ public abstract class WhenHandler(PropertyGridItem gridItem, WhenAttribute[] att
     protected PropertyGridItem PropertyGridItem { get; } = gridItem;
     protected Dictionary<string, Metadata> TargetProperties { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    protected abstract void OnCondiition(object model, IReadOnlyList<bool> flags);
+    protected abstract void OnCondition(object model, IReadOnlyList<bool> flags);
 
     protected override void OnInitialize(object model)
     {
@@ -34,7 +34,7 @@ public abstract class WhenHandler(PropertyGridItem gridItem, WhenAttribute[] att
                 var targetValue = targetProperty.GetValue(model);
                 flags.Add(targetValue.CompareToObject(attr.ExpectedValue, attr.ComparisonType));
             }
-            OnCondiition(model, flags);
+            OnCondition(model, flags);
         });
     }
 }

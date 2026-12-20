@@ -10,6 +10,18 @@ public static class ServiceProviderExtensions
 
     public static IServiceCollection AddControlStylersFromTypeAssembly<T>(this IServiceCollection services) where T : class => RegisterWatchContextHandlers<T, IControlStyler>(services);
 
+    public static IServiceCollection AddDropdownProvidersFromTypeAssembly<T>(this IServiceCollection services) where T : class
+    {
+        var assembly = typeof(T).Assembly;
+        var providerType = typeof(IDropdownSourceProvider);
+        var providerTypes = assembly.GetTypes()
+            .Where(t => t.IsClass && !t.IsAbstract && providerType.IsAssignableFrom(t))
+            .ToList();
+
+        providerTypes.Each(p => services.TryAddSingleton(p));
+        return services;
+    }
+
     public static IServiceCollection AddFormServices(this IServiceCollection services)
     {
         services

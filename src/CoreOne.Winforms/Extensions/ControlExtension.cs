@@ -129,6 +129,68 @@ public static class ControlExtension
         return Utility.Try(() => t?.InvokeRequired == true ? (R)t.Invoke(callback, null)! : callback.Invoke());
     }
 
+    public static Task<IResult> CrossThreadAsync<TControl>(this TControl? control, Action callback) where TControl : ISynchronizeInvoke
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        if (control?.InvokeRequired != true)
+            return Task.FromResult(Utility.Try(callback));
+
+        var tcs = new TaskCompletionSource<IResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        control.BeginInvoke(new Action(() => tcs.TrySetResult(Utility.Try(callback))), null);
+        return tcs.Task;
+    }
+
+    public static Task<IResult> CrossThreadAsync<TControl>(this TControl? control, Func<Task> callback) where TControl : ISynchronizeInvoke
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        if (control?.InvokeRequired != true)
+            return ExecuteAsync(callback);
+
+        var tcs = new TaskCompletionSource<IResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        control.BeginInvoke(new Action(async () => tcs.TrySetResult(await ExecuteAsync(callback))), null);
+        return tcs.Task;
+
+        static async Task<IResult> ExecuteAsync(Func<Task> action)
+        {
+            try
+            {
+                await action().ConfigureAwait(false);
+                return Result.Ok;
+            }
+            catch (Exception ex)
+            {
+                return new Result(ResultType.Exception, ex.Message);
+            }
+        }
+    }
+
+    public static Task<IResult<R>> CrossThreadAsync<TControl, R>(this TControl? control, Func<Task<R>> callback) where TControl : ISynchronizeInvoke
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        if (control?.InvokeRequired != true)
+            return ExecuteAsync(callback);
+
+        var tcs = new TaskCompletionSource<IResult<R>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        control.BeginInvoke(new Action(async () => tcs.TrySetResult(await ExecuteAsync(callback).ConfigureAwait(false))), null);
+        return tcs.Task;
+
+        static async Task<IResult<R>> ExecuteAsync(Func<Task<R>> action)
+        {
+            try
+            {
+                var value = await action().ConfigureAwait(false);
+                return new Result<R>(value);
+            }
+            catch (Exception ex)
+            {
+                return new Result<R>(ResultType.Exception, ex.Message);
+            }
+        }
+    }
+
     public static void CustomRenderControl<TControl>(this TControl control, ControlStyles? styles = null) where TControl : Control
     {
         var method = MetaType.GetInvokeMethod(typeof(TControl), "SetStyle", [typeof(ControlStyles), Types.Bool]);
@@ -172,4 +234,13 @@ public static class ControlExtension
     }
 
     public static bool ShowDialogExt(this Form form, IWin32Window? parent = null, DialogResult result = DialogResult.OK) => form.ShowDialog(parent) == result;
+
+    public static IResult<T> ShowModelDialog<T>(
+        this Form owner,
+        T model,
+        IServiceProvider? services = null,
+        string? title = null,
+        Action<ModelContext>? configure = null,
+        Size? size = null) where T : class =>
+        Forms.ModelDialog.Show(model, owner, services, title, configure, size);
 }

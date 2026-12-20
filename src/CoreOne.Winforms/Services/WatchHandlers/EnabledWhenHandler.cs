@@ -30,7 +30,7 @@ public class EnabledWhenHandler : WatchFactoryFromAttribute<EnabledWhenAttribute
 {
     private class EnabledWhenHandlerInstance(PropertyGridItem gridItem, EnabledWhenAttribute[] attributes) : WhenHandler(gridItem, attributes)
     {
-        protected override void OnCondiition(object model, IReadOnlyList<bool> flags)
+        protected override void OnCondition(object model, IReadOnlyList<bool> flags)
         {
             // Control is enabled only if ALL conditions are satisfied (AND logic)
             var shouldEnable = flags.All(f => f);

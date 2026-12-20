@@ -2,25 +2,25 @@
 
     <PropertyGroup>
         <TargetFrameworks>net11.0-windows;net10.0-windows;net9.0-windows</TargetFrameworks>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-        <LangVersion>latest</LangVersion>
-        <Version>1.5</Version>
+        <Version>1.6</Version>
         <UseWindowsForms>true</UseWindowsForms>
-        <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+        <GeneratePackageOnBuild Condition="'$(Configuration)' == 'Release'">true</GeneratePackageOnBuild>
         <Title>CoreOne.Winforms</Title>
-        <Authors>Juan Lopez</Authors>
-        <Company>Juan Lopez</Company>
-        <PackageProjectUrl>https://github.com/jlopez788/CoreOne.Winforms</PackageProjectUrl>
         <PackageId>CoreOne.Winforms</PackageId>
         <Product>CoreOne.Winforms</Product>
+        <Description>Dynamic, attribute-driven WinForms UI library with 6-column grid layout, reactive property watching, hybrid theming, Windows 11 DWM Acrylic/Mica backdrops, and smooth transitions.</Description>
+        <PackageTags>winforms;windows-forms;theming;dark-mode;acrylic;mica;model-binding;dynamic-forms;coreone</PackageTags>
         <GenerateDocumentationFile>True</GenerateDocumentationFile>
-        <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageIcon>CoreOne.Winforms.jpeg</PackageIcon>
     </PropertyGroup>
 
     <ItemGroup>
+        <None Include="CoreOne.Winforms.jpeg">
+            <Pack>True</Pack>
+            <PackagePath>\</PackagePath>
+        </None>
         <None Include="..\..\README.md">
             <Pack>True</Pack>
             <PackagePath>\</PackagePath>
@@ -44,7 +44,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="CoreOne" Version="1.8.2" />
+        <PackageReference Include="CoreOne" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     </ItemGroup>
 
     <ItemGroup>

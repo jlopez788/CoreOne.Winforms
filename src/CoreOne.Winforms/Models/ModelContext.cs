@@ -34,6 +34,15 @@ public class ModelContext : Disposable
             DefaultKey = 0,
             [0] = GroupDetail.Default
         };
+
+        foreach (var property in Properties)
+        {
+            var groupAttr = property.GetCustomAttribute<GroupAttribute>();
+            if (groupAttr is not null && !string.IsNullOrWhiteSpace(groupAttr.Title) && !Groups.ContainsKey(groupAttr.GroupId))
+            {
+                Groups.Set(groupAttr.GroupId, new GroupDetail(groupAttr.GroupId, groupAttr.Title, groupAttr.Priority, groupAttr.ColumnSpan));
+            }
+        }
     }
 
     public static ModelContext Create<T>(T? model) where T : class

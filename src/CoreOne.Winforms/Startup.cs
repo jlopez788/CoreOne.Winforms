@@ -1,4 +1,5 @@
-﻿using CoreOne.Winforms.Native;
+﻿using CoreOne.Winforms.Extensions;
+using CoreOne.Winforms.Native;
 using CoreOne.Winforms.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -15,12 +16,27 @@ public static class Startup
 
     public static TService Get<TService>() where TService : notnull => Services is not null ?
             Services.Resolve<TService>() :
-            throw new NotImplementedException($"{nameof(Services)} property has not been initialized");
+            throw new InvalidOperationException($"{nameof(Services)} property has not been initialized.");
 
-    public static IResult Run<T>(bool sinlgeInstance = false) where T : Form => Run<T>(null, sinlgeInstance);
+    public static IResult Run<T>(bool singleInstance = false) where T : Form => Run<T>((IServiceProvider?)null, singleInstance);
 
-    public static IResult Run<T>(IServiceProvider? services, bool sinlgeInstance = false) where T : Form
+    public static IResult Run<T>(Action<IServiceCollection> configureServices, bool singleInstance = false) where T : Form
     {
+        ArgumentNullException.ThrowIfNull(configureServices);
+
+        var services = new ServiceCollection();
+        services.AddFormServices();
+        configureServices(services);
+
+        using var provider = services.BuildServiceProvider();
+        return Run<T>(provider, singleInstance);
+    }
+
+    public static IResult Run<T>(IServiceProvider? services, bool singleInstance = false) where T : Form
+    {
+        if (services is not null)
+            Services = services;
+
         Mutex? mutex = null;
         var ownsMutex = false;
         var appContext = new ApplicationContext();
@@ -55,7 +71,7 @@ public static class Startup
                 if (host != null)
                     await host.Initialize();
 
-                if (sinlgeInstance)
+                if (singleInstance)
                 {
                     ownsMutex = CreateFormMutex<T>(out mutex);
                     if (ownsMutex)
@@ -84,7 +100,7 @@ public static class Startup
         }
         void AssignFormToContext()
         {
-            var form = GetFormInstance<T>(services, sinlgeInstance);
+            var form = GetFormInstance<T>(services, singleInstance);
             if (form is not null)
             {
                 appContext.MainForm = form;
