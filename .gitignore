@@ -400,4 +400,3 @@ FodyWeavers.xsd
 # JetBrains Rider
 *.sln.iml
 /.github/skills/coreone
-/.github/skills/coreone-winforms
