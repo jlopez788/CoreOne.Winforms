@@ -21,7 +21,7 @@ public class HistoryTests
     {
         var history1 = new History("TestView", []);
         Assert.Multiple(() => {
-            Assert.That(history1, Is.EqualTo(history1)); 
+            Assert.That(history1.Equals(history1), Is.True);
         });
     }
 

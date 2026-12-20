@@ -19,11 +19,11 @@ namespace CoreOne.Winforms;
 /// </remarks>
 public interface IModelBinder
 {
-    /// <summary>
-    /// Gets an observable stream of property change notifications.
-    /// </summary>
-    /// <value>A reactive subject that emits <see cref="ModelPropertyChanged"/> events whenever a bound property value changes.</value>
-   // Subject<ModelPropertyChanged> PropertyChanged { get; }
+    ///// <summary>
+    ///// Gets an observable stream of property change notifications.
+    ///// </summary>
+    ///// <value>A reactive subject that emits <see cref="ModelPropertyChanged"/> events whenever a bound property value changes.</value>
+    //Subject<ModelPropertyChanged> PropertyChanged { get; }
 
     /// <summary>
     /// Binds a model's properties to controls within the specified container, automatically generating

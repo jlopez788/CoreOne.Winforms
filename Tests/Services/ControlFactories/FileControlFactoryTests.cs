@@ -154,7 +154,7 @@ public class FileControlFactoryTests
         var context = _factory.CreateControl(property, model, _ => { });
         
         // Binding event initializes the FileDialog
-        context.BindEvent();
+        context!.BindEvent();
 
         // We can't directly access the FileDialog, but we verify no exception is thrown
         Assert.Pass("BindEvent completed successfully");
@@ -168,7 +168,7 @@ public class FileControlFactoryTests
 
         var context = _factory.CreateControl(property, model, _ => { });
         
-        context.BindEvent();
+        context!.BindEvent();
         context.UnbindEvent();
 
         // Verify multiple unbinds don't throw
@@ -184,7 +184,7 @@ public class FileControlFactoryTests
         var context = _factory.CreateControl(property, model, _ => { });
 
         // Test multiple bind/unbind cycles
-        context.BindEvent();
+        context!.BindEvent();
         context.UnbindEvent();
         context.BindEvent();
         context.UnbindEvent();
@@ -238,7 +238,7 @@ public class FileControlFactoryTests
 
         var context = _factory.CreateControl(property, model, _ => { });
         
-        context.BindEvent();
+        context!.BindEvent();
         
         Assert.DoesNotThrow(() => context.Dispose());
     }
@@ -264,7 +264,7 @@ public class FileControlFactoryTests
         // Create a control and verify it initializes properly
         var context = _factory.CreateControl(property, model, _ => { });
         
-        Assert.DoesNotThrow(() => context.BindEvent());
+        Assert.DoesNotThrow(() => context!.BindEvent());
     }
 
     private static Metadata CreateMetadata(Type type, string propertyName) => MetaType.GetMetadata(type, propertyName);

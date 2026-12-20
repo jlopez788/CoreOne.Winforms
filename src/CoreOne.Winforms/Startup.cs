@@ -28,8 +28,16 @@ public static class Startup
         services.AddFormServices();
         configureServices(services);
 
+        var previousServices = Services;
         using var provider = services.BuildServiceProvider();
-        return Run<T>(provider, singleInstance);
+        try
+        {
+            return Run<T>(provider, singleInstance);
+        }
+        finally
+        {
+            Services = previousServices;
+        }
     }
 
     public static IResult Run<T>(IServiceProvider? services, bool singleInstance = false) where T : Form
