@@ -3,9 +3,12 @@
 public static partial class WindowsApi
 {
     public const int DTM_GETMONTHCAL = 0x1008;
+    public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+    public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     public const int MCM_GETMINREQRECT = 0x1009;
     public const int HTCAPTION = 0x2;
     public const int HWND_BROADCAST = 0xffff;
+    public const int SRCCOPY = 0x00CC0020;
     public const int SW_SHOWNA = 8;
     public const int SW_SHOWNORMAL = 1;
     public const int SWP_FRAMECHANGED = 0x0020;

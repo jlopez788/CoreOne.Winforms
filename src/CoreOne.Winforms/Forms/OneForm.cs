@@ -57,7 +57,6 @@ public class OneForm : Form
         }
     }
 
-    private const int DwmwaUseImmersiveDarkMode = 20;
     private readonly LoadingCircle BarberPole = new();
     private readonly FlickerFreePanel PAsyncPanel = new();
     private readonly AsyncTaskQueue Queue = new(4);
@@ -158,7 +157,7 @@ public class OneForm : Form
     private void ApplyTitleBarTheme(bool isDark)
     {
         var darkValue = isDark ? 1 : 0;
-        _ = WindowsApi.DwmSetWindowAttribute(Handle, DwmwaUseImmersiveDarkMode, ref darkValue, sizeof(int));
+        _ = WindowsApi.DwmSetWindowAttribute(Handle, WindowsApi.DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkValue, sizeof(int));
     }
 
     protected override void OnLoad(EventArgs e)

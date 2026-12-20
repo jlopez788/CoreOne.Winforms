@@ -25,6 +25,22 @@
             <Pack>True</Pack>
             <PackagePath>\</PackagePath>
         </None>
+        <None Include="..\..\.github\skills\coreone-winforms\SKILL.md" Link="Skills\AGENTS.md" Visible="false">
+            <Pack>True</Pack>
+            <PackagePath>\AGENTS.md</PackagePath>
+        </None>
+        <None Include="..\..\.github\skills\coreone-winforms\**\*" LinkBase="Skills\coreone-winforms" Visible="false">
+            <Pack>True</Pack>
+            <PackagePath>skills\coreone-winforms\%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
+        </None>
+        <None Include="buildTransitive\CoreOne.Winforms.targets" Visible="false">
+            <Pack>True</Pack>
+            <PackagePath>buildTransitive\CoreOne.Winforms.targets</PackagePath>
+        </None>
+        <None Include="buildTransitive\CoreOne.Winforms.targets" Link="build\CoreOne.Winforms.targets" Visible="false">
+            <Pack>True</Pack>
+            <PackagePath>build\CoreOne.Winforms.targets</PackagePath>
+        </None>
     </ItemGroup>
 
     <ItemGroup>

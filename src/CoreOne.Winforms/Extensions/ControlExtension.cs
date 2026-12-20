@@ -1,4 +1,6 @@
-﻿using System.ComponentModel;
+﻿using CoreOne.Winforms.Native;
+using CoreOne.Winforms.Services;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 
 namespace CoreOne.Winforms.Extensions;
@@ -15,6 +17,51 @@ public static class ControlExtension
         ArgumentNullException.ThrowIfNull(control);
         ArgumentNullException.ThrowIfNull(themeManager);
         return themeManager.BindTheme(control);
+    }
+
+    /// <summary>
+    /// Enables Windows 11 DWM Acrylic/Mica backdrop on <paramref name="form"/> scoped strictly to <paramref name="target"/>
+    /// (preventing glass bleed-through into opaque sibling controls), with automatic DPI/resize syncing and disposal cleanup.
+    /// </summary>
+    public static AcrylicHost EnableAcrylic(
+        this Form form,
+        Control target,
+        SystemBackdropType backdropType = SystemBackdropType.Acrylic,
+        BackdropDesignMode designMode = BackdropDesignMode.Dark,
+        BackdropEdge edge = BackdropEdge.Auto,
+        Action<bool>? onStateChanged = null)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        ArgumentNullException.ThrowIfNull(target);
+        return new AcrylicHost(form, target, backdropType, designMode, edge, onStateChanged);
+    }
+
+    /// <summary>
+    /// Enables Windows 11 DWM Acrylic/Mica backdrop across the entire client area of <paramref name="form"/>.
+    /// </summary>
+    public static AcrylicHost EnableAcrylic(
+        this Form form,
+        SystemBackdropType backdropType = SystemBackdropType.Acrylic,
+        BackdropDesignMode designMode = BackdropDesignMode.Dark,
+        Action<bool>? onStateChanged = null)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        return new AcrylicHost(form, backdropType, designMode, onStateChanged);
+    }
+
+    /// <summary>
+    /// Enables Windows 11 DWM Acrylic/Mica backdrop on <paramref name="form"/> using a custom <see cref="MARGINS"/> provider.
+    /// </summary>
+    public static AcrylicHost EnableAcrylic(
+        this Form form,
+        Func<MARGINS> marginsProvider,
+        SystemBackdropType backdropType = SystemBackdropType.Acrylic,
+        BackdropDesignMode designMode = BackdropDesignMode.Dark,
+        Action<bool>? onStateChanged = null)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        ArgumentNullException.ThrowIfNull(marginsProvider);
+        return new AcrylicHost(form, marginsProvider, backdropType, designMode, onStateChanged);
     }
 
     [return: NotNullIfNotNull(nameof(parent))]

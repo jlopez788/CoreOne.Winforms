@@ -41,6 +41,7 @@ A modern, feature-rich WinForms library that provides **dynamic model-based form
 - **Attribute-driven** - Handlers activate based on property attributes
 
 ### Themed Controls
+- **AcrylicControl & `Form.EnableAcrylic(...)`** - Flicker-free Windows 11 DWM Acrylic/Mica/Tabbed backdrop surfaces using 32-bit premultiplied ARGB DIB compositing (`DwmBackdrop.PaintComposited`), edge-scoped margins (Left/Right/Top/Bottom/Full/Custom), automatic DPI/resize syncing, and Windows 10/11 21H2 solid fallback
 - **OButton** - Modern rounded button with semantic `ThemeType` (`Default`, `Primary`, `Success`, `Warning`, `Danger`, `DefaultPrimary`), hover/press states, split dropdown menu, and async `LoadingCircle` integration
 - **AnimatedPanel** - Smooth view navigation and transitions
 - **LoadingCircle** - Theme-aware animated spinner control
@@ -583,6 +584,102 @@ rating.ValueChanged += (s, e) =>
     Console.WriteLine($"Rating changed to: {rating.Value}");
 };
 ```
+
+## 🪟 Windows 11 Acrylic & Mica Backdrop
+
+`CoreOne.Winforms` provides generic, flicker-free Windows 11 Acrylic, Mica, and Tabbed backdrop support (`DWMWA_SYSTEMBACKDROP_TYPE`, Windows 11 22H2 / OS build `22621+`) with automatic solid-color fallback on older Windows versions.
+
+### Quick Start: Acrylic Sidebar (or Top/Right/Bottom/Full Surface)
+
+1. **Create an owner-drawn surface** by subclassing `AcrylicControl` (or subscribing to `AcrylicControl.PaintSurface`):
+
+```csharp
+using CoreOne.Winforms.Controls;
+
+public sealed class AppSidebar : AcrylicControl
+{
+    private readonly Font ItemFont = new("Segoe UI", 9.5f, FontStyle.Bold);
+    private readonly StringFormat LabelFormat = CreateLabelStringFormat();
+
+    public AppSidebar()
+    {
+        Dock = DockStyle.Left;
+        Width = 220;
+        FallbackBackColor = Color.FromArgb(30, 30, 30);          // Windows 10 / 11 21H2 solid fallback
+        BackdropTint = Color.FromArgb(145, 10, 12, 16);          // Translucent dark wash over Acrylic
+    }
+
+    protected override void OnPaintSurface(Graphics g)
+    {
+        // AcrylicControl automatically runs inside DwmBackdrop.PaintComposited (32-bit ARGB DIB)
+        // with AntiAlias + AntiAliasGridFit when Acrylic is active.
+        var pill = new Rectangle(10, 16, Width - 21, 38);
+        using var pillBrush = new SolidBrush(Color.FromArgb(40, 255, 255, 255));
+        g.FillRectangle(pillBrush, pill);
+
+        using var textBrush = new SolidBrush(Color.FromArgb(203, 213, 225));
+        // Always use GDI+ Graphics.DrawString (never TextRenderer.DrawText or ClearTypeGridFit) over DWM glass
+        g.DrawString("Dashboard", ItemFont, textBrush, new RectangleF(20, pill.Y, pill.Width - 20, pill.Height), LabelFormat);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            ItemFont.Dispose();
+            LabelFormat.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+}
+```
+
+2. **Enable Acrylic on any `Form`** (`OneForm` or standard `System.Windows.Forms.Form`) with a single line:
+
+```csharp
+using CoreOne.Winforms.Extensions;
+using CoreOne.Winforms.Models;
+
+public partial class MainForm : OneForm
+{
+    private readonly AppSidebar Sidebar = new();
+
+    public MainForm(IThemeManager themeManager)
+    {
+        Controls.Add(Sidebar);
+
+        // Automatically wires HandleCreated, DpiChanged, SizeChanged, DockChanged, VisibleChanged,
+        // notifies IAcrylicSurface.SetAcrylicEnabled(...), and cleans up on disposal.
+        this.EnableAcrylic(
+                Sidebar,
+                SystemBackdropType.Acrylic,
+                BackdropDesignMode.Dark,
+                BackdropEdge.Auto) // Auto infers Left/Right/Top/Bottom/Full from Sidebar.Dock
+            .BindTheme(themeManager); // Optional: syncs DWM dark/light mode when IThemeManager switches themes
+    }
+}
+```
+
+### Other Usage Modes
+
+- **Whole-form Acrylic/Mica**: `this.EnableAcrylic(SystemBackdropType.Mica, BackdropDesignMode.Dark);`
+- **Custom DWM margins** (e.g. left sidebar + top header combined):
+  ```csharp
+  this.EnableAcrylic(() => new MARGINS(left: sidebar.Width, right: 0, top: header.Height, bottom: 0));
+  ```
+- **Low-level 32-bit DIB compositing** on your own custom `Control` implementing `IAcrylicSurface`:
+  ```csharp
+  DwmBackdrop.PaintComposited(e.Graphics, Width, Height, g => {
+      g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+      // GDI+ drawing here preserves exact premultiplied alpha for DWM
+  });
+  ```
+
+### Important WinForms DWM Rules (Handled Automatically by `AcrylicControl` & `AcrylicHost`)
+- **No standard child controls inside an Acrylic surface**: Child WinForms controls (`Button`, `Label`, `Panel`) paint with GDI and zero the alpha channel; paint all elements inside `OnPaintSurface`.
+- **Use `Graphics.DrawString` with `AntiAliasGridFit`**: Never use `TextRenderer.DrawText` or `ClearTypeGridFit` over DWM glass.
+- **Scoped margins prevent bleed-through**: Docking your surface to an edge (`Left`, `Right`, `Top`, `Bottom`) keeps the main content area 100% opaque so pure-black pixels in sibling controls never become transparent.
+- **Theme-safe**: `AcrylicSurfaceStyler` automatically updates `FallbackBackColor`, `ForeColor`, and `Font` from `ITheme` while preserving `BackColor = Color.Black` whenever Acrylic is active.
 
 ## 🏗️ Architecture
 
